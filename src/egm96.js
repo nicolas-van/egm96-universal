@@ -1,12 +1,30 @@
 
-import { base64 } from 'rfc4648'
 import data from './data'
 
-const datab = base64.parse(data)
-const dt = new DataView(datab.buffer, datab.byteOffset, datab.byteLength)
+// The grid is read from the base64 text on demand: decoding all of it up front takes several
+// hundred ms on a phone, and a lookup needs only 4 values. The text has no padding, so byte b
+// is in the 4 characters of group floor(b / 3).
+const SEXTETS = new Uint8Array(128)
+'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  .split('')
+  .forEach((char, index) => { SEXTETS[char.charCodeAt(0)] = index })
 
+const getByte = (byteIndex) => {
+  const group = Math.floor(byteIndex / 3)
+  const at = group * 4
+  const bits = (SEXTETS[data.charCodeAt(at)] << 18) | (SEXTETS[data.charCodeAt(at + 1)] << 12) |
+    (SEXTETS[data.charCodeAt(at + 2)] << 6) | SEXTETS[data.charCodeAt(at + 3)]
+
+  return (bits >> (16 - 8 * (byteIndex - group * 3))) & 0xff
+}
+
+// Big-endian signed 16-bit value number `id`, with the same RangeError as DataView off the grid.
 const getData = (id) => {
-  return dt.getInt16(id * 2, false)
+  if (id < 0 || id >= NUM_ROWS * NUM_COLS) {
+    throw new RangeError('Offset is outside the bounds of the DataView')
+  }
+
+  return ((getByte(id * 2) << 24) | (getByte(id * 2 + 1) << 16)) >> 16
 }
 
 const getValue = (row, col) => {
