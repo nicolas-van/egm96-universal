@@ -55,7 +55,7 @@ const ellipsoidAlt = egm96.egm96ToEllipsoid(latitude, longitude, altitude)
 
 ## Benchmarks
 
-Run `npm run benchmark` to measure the built library with `benchmark/egm96.benchmark.js`: cold module loading (including base64 decoding of the grid) and 10,000 `meanSeaLevel` calls. Timings are engine-dependent, so run it on your target runtime before drawing conclusions.
+Run `npm run benchmark` to measure the built library with `benchmark/egm96.benchmark.js`: cold module loading plus first `meanSeaLevel` call (which lazily decodes the required base64 pages), and 10,000 warm `meanSeaLevel` calls. Timings are engine-dependent, so run it on your target runtime before drawing conclusions.
 
 ## Changelog
 

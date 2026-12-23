@@ -34,3 +34,42 @@ test('atob fallback when Uint8Array.fromBase64 is unavailable', () => {
     jest.resetModules()
   }
 })
+
+test('decodes base64 lazily by page and caches decoded pages', () => {
+  const fromBase64 = Uint8Array.fromBase64
+  const spy = jest.fn((str) => fromBase64(str))
+  Uint8Array.fromBase64 = spy
+  try {
+    jest.resetModules()
+    const lazy = require('./egm96')
+    const data = require('./data').default
+
+    expect(spy).toHaveBeenCalledTimes(0)
+    expect(lazy.meanSeaLevel(50.7129201, 5.6688935)).toBeCloseTo(46.467, 3)
+    const decodedOnFirstCall = spy.mock.calls.length
+    expect(decodedOnFirstCall).toBeGreaterThan(0)
+    expect(decodedOnFirstCall).toBeLessThan(10)
+
+    for (let i = 0; i < 10; i++) {
+      lazy.meanSeaLevel(50.7129201, 5.6688935)
+    }
+    expect(spy).toHaveBeenCalledTimes(decodedOnFirstCall)
+
+    // Check the first and last value of every decoded page against a full decode.
+    const full = fromBase64(data)
+    const fullView = new DataView(full.buffer, full.byteOffset, full.byteLength)
+    const numValues = full.length / 2
+    const valuesPerPage = 240
+    for (let page = 0; page < Math.ceil(numValues / valuesPerPage); page++) {
+      for (const id of [page * valuesPerPage, Math.min((page + 1) * valuesPerPage - 1, numValues - 1)]) {
+        const lat = 90 - Math.floor(id / 1440) * 0.25
+        const lon = (id % 1440) * 0.25
+        const expected = fullView.getInt16(id * 2, false) / 100
+        expect(lazy.meanSeaLevel(lat, lon)).toBeCloseTo(expected, 6)
+      }
+    }
+  } finally {
+    Uint8Array.fromBase64 = fromBase64
+    jest.resetModules()
+  }
+})

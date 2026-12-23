@@ -34,7 +34,7 @@ for (let i = 0; i < REPEATS; i++) {
     encoding: 'utf8'
   })))
 }
-console.log(`Module load (including base64 decode), median of ${REPEATS} cold processes: ${median(loadTimes).toFixed(2)} ms`)
+console.log(`Module load + first meanSeaLevel call (lazy base64 decode), median of ${REPEATS} cold processes: ${median(loadTimes).toFixed(2)} ms`)
 
 const egm96 = require(path.join(ROOT, DIST))
 

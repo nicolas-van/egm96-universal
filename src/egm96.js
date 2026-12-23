@@ -14,11 +14,32 @@ const decodeBase64 = (str) => {
   return bytes
 }
 
-const datab = decodeBase64(data)
-const dt = new DataView(datab.buffer, datab.byteOffset, datab.byteLength)
+// Decode the base64 grid lazily in pages instead of all at once at module load.
+// A page is 640 base64 chars = 480 bytes = 240 Int16 values, which divides the
+// grid exactly (4,326 pages) and aligns with both 4-char base64 groups and
+// 2-byte values.
+const CHARS_PER_PAGE = 640
+const VALUES_PER_PAGE = 240
+const NUM_ROWS = 721
+const NUM_COLS = 1440
+
+// Cache of decoded pages, keyed by page index. Each entry is a DataView over
+// its own Uint8Array; pages are decoded once, on first access.
+const pageCache = {}
 
 const getData = (id) => {
-  return dt.getInt16(id * 2, false)
+  if (id < 0 || id >= NUM_ROWS * NUM_COLS) {
+    throw new RangeError('Offset is outside the bounds of the DataView')
+  }
+  const page = Math.floor(id / VALUES_PER_PAGE)
+  let dt = pageCache[page]
+  if (dt === undefined) {
+    const start = page * CHARS_PER_PAGE
+    const bytes = decodeBase64(data.slice(start, start + CHARS_PER_PAGE))
+    dt = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    pageCache[page] = dt
+  }
+  return dt.getInt16((id - page * VALUES_PER_PAGE) * 2, false)
 }
 
 const getValue = (row, col) => {
@@ -36,8 +57,6 @@ const normalizeRadians = (rads, center = 0) => {
 }
 
 const INTERVAL = degreesToRadians(15 / 60)
-const NUM_ROWS = 721
-const NUM_COLS = 1440
 
 /**
  * Gets the mean sea level according to the EGM96.
