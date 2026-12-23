@@ -59,7 +59,7 @@ Run `npm run benchmark` to measure the built library with `benchmark/egm96.bench
 
 ## Changelog
 
-[See the changelog.](./CHANGELOG.md)
+[See the changelog](./CHANGELOG.md).
 
 ## License
 
