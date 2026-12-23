@@ -1,8 +1,20 @@
 
-import { base64 } from 'rfc4648'
 import data from './data'
 
-const datab = base64.parse(data)
+const decodeBase64 = (str) => {
+  if (typeof Uint8Array.fromBase64 === 'function') {
+    return Uint8Array.fromBase64(str)
+  }
+  // Fallback for runtimes without Uint8Array.fromBase64 (older browsers, Node and Hermes).
+  const binary = atob(str)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
+}
+
+const datab = decodeBase64(data)
 const dt = new DataView(datab.buffer, datab.byteOffset, datab.byteLength)
 
 const getData = (id) => {

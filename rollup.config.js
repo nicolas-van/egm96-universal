@@ -10,7 +10,6 @@ export default [
   // `file` and `format` for each target)
   {
     input: 'src/egm96.js',
-    external: ['rfc4648'],
     output: [
       { file: pkg.main, format: 'cjs' },
       { file: pkg.module, format: 'es' }
