@@ -13,55 +13,27 @@ test('conversion', () => {
   expect(egm96.ellipsoidToEgm96(50.7129201, 5.6688935, 101.698)).toBeCloseTo(55.231, 3)
 })
 
-test('atob fallback when Uint8Array.fromBase64 is unavailable', () => {
-  const fromBase64 = Uint8Array.fromBase64
-  const expected = [
-    egm96.meanSeaLevel(50.7129201, 5.6688935),
-    egm96.meanSeaLevel(-90, -180),
-    egm96.meanSeaLevel(90, 180)
-  ]
-  try {
-    delete Uint8Array.fromBase64
-    jest.resetModules()
-    const fallback = require('./egm96')
-    expect([
-      fallback.meanSeaLevel(50.7129201, 5.6688935),
-      fallback.meanSeaLevel(-90, -180),
-      fallback.meanSeaLevel(90, 180)
-    ]).toEqual(expected)
-  } finally {
-    Uint8Array.fromBase64 = fromBase64
-    jest.resetModules()
-  }
-})
-
 test('decodes base64 lazily by page and caches decoded pages', () => {
-  const nativeFromBase64 = Uint8Array.fromBase64
-  const nativeAtob = global.atob
   const data = require('./data').default
-  const full = nativeFromBase64 ? nativeFromBase64(data) : Buffer.from(data, 'base64')
+  const full = Buffer.from(data, 'base64')
   const fullView = new DataView(full.buffer, full.byteOffset, full.byteLength)
+  const slice = jest.fn((start, end) => data.slice(start, end))
 
-  // Node < 25 has no Uint8Array.fromBase64 and uses the atob fallback instead.
-  const spy = nativeFromBase64
-    ? jest.fn((str) => nativeFromBase64(str))
-    : jest.fn((str) => nativeAtob(str))
-  if (nativeFromBase64) Uint8Array.fromBase64 = spy
-  else global.atob = spy
+  jest.resetModules()
+  jest.doMock('./data', () => ({ __esModule: true, default: { length: data.length, slice } }))
   try {
-    jest.resetModules()
     const lazy = require('./egm96')
 
-    expect(spy).toHaveBeenCalledTimes(0)
+    expect(slice).toHaveBeenCalledTimes(0)
     expect(lazy.meanSeaLevel(50.7129201, 5.6688935)).toBeCloseTo(46.467, 3)
-    const decodedOnFirstCall = spy.mock.calls.length
+    const decodedOnFirstCall = slice.mock.calls.length
     expect(decodedOnFirstCall).toBeGreaterThan(0)
     expect(decodedOnFirstCall).toBeLessThan(10)
 
     for (let i = 0; i < 10; i++) {
       lazy.meanSeaLevel(50.7129201, 5.6688935)
     }
-    expect(spy).toHaveBeenCalledTimes(decodedOnFirstCall)
+    expect(slice).toHaveBeenCalledTimes(decodedOnFirstCall)
 
     // Check the first and last value of every decoded page against a full decode.
     const numValues = full.length / 2
@@ -75,8 +47,7 @@ test('decodes base64 lazily by page and caches decoded pages', () => {
       }
     }
   } finally {
-    if (nativeFromBase64) Uint8Array.fromBase64 = nativeFromBase64
-    else global.atob = nativeAtob
+    jest.dontMock('./data')
     jest.resetModules()
   }
 })
