@@ -36,13 +36,21 @@ test('atob fallback when Uint8Array.fromBase64 is unavailable', () => {
 })
 
 test('decodes base64 lazily by page and caches decoded pages', () => {
-  const fromBase64 = Uint8Array.fromBase64
-  const spy = jest.fn((str) => fromBase64(str))
-  Uint8Array.fromBase64 = spy
+  const nativeFromBase64 = Uint8Array.fromBase64
+  const nativeAtob = global.atob
+  const data = require('./data').default
+  const full = nativeFromBase64 ? nativeFromBase64(data) : Buffer.from(data, 'base64')
+  const fullView = new DataView(full.buffer, full.byteOffset, full.byteLength)
+
+  // Node < 25 has no Uint8Array.fromBase64 and uses the atob fallback instead.
+  const spy = nativeFromBase64
+    ? jest.fn((str) => nativeFromBase64(str))
+    : jest.fn((str) => nativeAtob(str))
+  if (nativeFromBase64) Uint8Array.fromBase64 = spy
+  else global.atob = spy
   try {
     jest.resetModules()
     const lazy = require('./egm96')
-    const data = require('./data').default
 
     expect(spy).toHaveBeenCalledTimes(0)
     expect(lazy.meanSeaLevel(50.7129201, 5.6688935)).toBeCloseTo(46.467, 3)
@@ -56,8 +64,6 @@ test('decodes base64 lazily by page and caches decoded pages', () => {
     expect(spy).toHaveBeenCalledTimes(decodedOnFirstCall)
 
     // Check the first and last value of every decoded page against a full decode.
-    const full = fromBase64(data)
-    const fullView = new DataView(full.buffer, full.byteOffset, full.byteLength)
     const numValues = full.length / 2
     const valuesPerPage = 240
     for (let page = 0; page < Math.ceil(numValues / valuesPerPage); page++) {
@@ -69,7 +75,8 @@ test('decodes base64 lazily by page and caches decoded pages', () => {
       }
     }
   } finally {
-    Uint8Array.fromBase64 = fromBase64
+    if (nativeFromBase64) Uint8Array.fromBase64 = nativeFromBase64
+    else global.atob = nativeAtob
     jest.resetModules()
   }
 })
