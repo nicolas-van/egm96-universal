@@ -4,3 +4,9 @@
 
 * Optimizes loading performance.
 * Drops dependency to module `rfc4648`
+
+### 1.1.0
+
+* Added Typescript definitions
+
+

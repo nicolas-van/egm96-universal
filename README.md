@@ -59,9 +59,7 @@ Run `npm run benchmark` to measure the built library with `benchmark/egm96.bench
 
 ## Changelog
 
-### 1.1.0
-
-* Added Typescript definitions
+[See the changelog.](./CHANGELOG.md)
 
 ## License
 
